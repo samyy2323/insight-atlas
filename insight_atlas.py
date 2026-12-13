@@ -150,26 +150,23 @@ h1, h2, h3, h4 { font-family:'Fraunces', Georgia, serif !important; letter-spaci
 .ticker span { margin-right:46px; }
 @keyframes slide { to { transform: translateX(-50%); } }
 
-/* ---- parchment cards for the data slides */
-.sheet { background:var(--paper); border-radius:16px; padding:26px 28px; color:#1B2233; margin-bottom:14px; animation: rise .6s ease both; }
-.sheet .kick { color:#8F6C2C; }
-.sheet .h { color:#1B2233; }
-.sheet .d { color:#5B6472; }
-.grid5 { display:grid; grid-template-columns: repeat(5, 1fr); border-top:1px solid var(--paper2); border-left:1px solid var(--paper2); }
-.gcard { padding:20px 18px 18px; border-right:1px solid var(--paper2); border-bottom:1px solid var(--paper2); transition: background .25s, transform .25s, box-shadow .25s; animation: rise .6s ease both; }
-.gcard:hover { background:#fff; transform: translateY(-4px); box-shadow:0 14px 28px rgba(27,34,51,.14); }
-.gcard .num { font-family:'Fraunces', serif; font-size:2.6rem; font-weight:600; color:#8F6C2C; line-height:1; }
-.gcard .t { font-weight:700; font-size:.95rem; margin:12px 0 6px; color:#1B2233; }
-.gcard .x { font-size:.82rem; line-height:1.55; color:#5B6472; }
-.gcard .bar { height:4px; background:var(--paper2); margin-top:12px; border-radius:4px; overflow:hidden; }
+/* ---- cards for the data slides: same dark ink as the page */
+.sheet { background: linear-gradient(170deg, rgba(30,42,68,.72), rgba(20,29,50,.62)); border:1px solid var(--line); border-radius:16px; padding:26px 28px; color:var(--text); margin-bottom:14px; animation: rise .6s ease both; }
+.grid5 { display:grid; grid-template-columns: repeat(5, 1fr); border-top:1px solid var(--line); border-left:1px solid var(--line); }
+.gcard { padding:20px 18px 18px; border-right:1px solid var(--line); border-bottom:1px solid var(--line); transition: background .25s, transform .25s, box-shadow .25s; animation: rise .6s ease both; }
+.gcard:hover { background: rgba(224,181,100,.08); transform: translateY(-4px); box-shadow: inset 0 0 0 1px rgba(224,181,100,.45), 0 14px 28px rgba(0,0,0,.30); }
+.gcard .num { font-family:'Fraunces', serif; font-size:2.6rem; font-weight:600; color:var(--brass2); line-height:1; }
+.gcard .t { font-weight:700; font-size:.95rem; margin:12px 0 6px; color:var(--text); }
+.gcard .x { font-size:.82rem; line-height:1.55; color:var(--muted); }
+.gcard .bar { height:4px; background: rgba(255,255,255,.09); margin-top:12px; border-radius:4px; overflow:hidden; }
 .gcard .bar i { display:block; height:100%; background:var(--brass); animation: grow 1.4s ease both; }
 @keyframes grow { from { width:0; } }
-.note { border-left:3px solid var(--rust); background: rgba(181,86,60,.10); padding:16px 20px; margin-top:18px; font-size:.9rem; line-height:1.65; color:#4a3a35; }
-.note .t { font-family:'IBM Plex Mono', monospace; color:var(--rust); font-size:.74rem; margin-bottom:6px; }
+.note { border-left:3px solid var(--rust); background: rgba(181,86,60,.12); padding:16px 20px; margin-top:18px; font-size:.9rem; line-height:1.65; color:#d9cfc4; }
+.note .t { font-family:'IBM Plex Mono', monospace; color:#e0876c; font-size:.74rem; margin-bottom:6px; }
 .eq { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-top:6px; }
-.eq div { flex:1; min-width:120px; border:1px solid var(--paper2); padding:14px 16px; background:#FBF8EF; border-radius:10px; }
-.eq div b { display:block; font-family:'Fraunces', serif; font-size:2rem; font-weight:600; color:#8F6C2C; line-height:1.1; }
-.eq div small { font-size:.76rem; color:#5B6472; }
+.eq div { flex:1; min-width:120px; border:1px solid var(--line); padding:14px 16px; background: rgba(255,255,255,.035); border-radius:10px; }
+.eq div b { display:block; font-family:'Fraunces', serif; font-size:2rem; font-weight:600; color:var(--brass2); line-height:1.1; }
+.eq div small { font-size:.76rem; color:var(--muted); }
 .eq i { font-style:normal; font-family:'Fraunces', serif; font-size:1.8rem; color:var(--brass); }
 .flow { display:grid; grid-template-columns: repeat(5, 1fr); gap:12px; margin-top:8px; }
 .flow div { position:relative; border:1px solid var(--line); border-radius:10px; padding:14px; background: var(--ink2); animation: rise .6s ease both; }
