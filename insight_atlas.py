@@ -1,5 +1,5 @@
 """
-INSIGHT ATLAS  -  one-file interactive dashboard for the Data Visualization Lab (BISL504-C)
+INSIGHT ATLAS  -  one-file interactive dashboard for the Data Visualization Lab (BISL504)
 Dataset : global_socioeconomic_trends.csv  (194 countries, 1994-2024, practice dataset)
 
 Run     :  pip install streamlit plotly pandas numpy scikit-learn statsmodels jinja2 matplotlib
@@ -16,7 +16,7 @@ HOW THE FILE IS ORGANISED (read it top to bottom when presenting)
   Step 6-8   Guided tour: slide list, top bar (Back / Next / Contents), filters
   Step 9-10  Apply filters and small helper functions (KPI card, takeaway box ...)
   Step 11    Machine-learning functions: predict (Ridge), group (K-Means + PCA), forecast (OLS trend)
-  Step 12    The 18 slides, one function each (10 graphs, explorer, 3 ML slides, challenges, team, conclusion)
+  Step 12    The 20 slides, one function each (2 data slides, 10 graphs, explorer, 3 ML slides, challenges, team, conclusion)
   Step 13-14 Run the current slide and draw the bottom navigation
 Streamlit re-runs this whole script on every click; st.session_state and the cache decorators
 keep the current slide, the filters and the trained models from being lost or recomputed.
@@ -52,14 +52,14 @@ st.set_page_config(page_title="Insight Atlas", page_icon="\U0001F310", layout="w
 # ====================================================================== design tokens
 # STEP 2 - DESIGN TOKENS: one place for every colour and constant, so the whole app looks consistent
 # Change a colour here and it changes everywhere
-TEAL, BLUE, VIOLET, GOLD, ROSE, SLATE = "#2DD4BF", "#60A5FA", "#A78BFA", "#F5C451", "#FB7185", "#94A3B8"
+TEAL, BLUE, VIOLET, GOLD, ROSE, SLATE = "#5AACB0", "#6F9FD0", "#A995D6", "#E0B564", "#D97757", "#9AA4BD"
 # Fixed colour for each continent: the same continent has the same colour in every chart
 CONT_COL = {"Africa": ROSE, "Asia": BLUE, "Europe": TEAL, "North America": GOLD, "Oceania": VIOLET, "South America": SLATE}
 # Income groups in logical order (low to high); used to sort bars and to fill the filter
 INCOME_ORDER = ["Low income", "Lower-middle income", "Upper-middle income", "High income"]
 # Colour ramp of the world map: dark blue (low) to gold (high)
-MAP_SCALE = ["#14213d", "#1f4e79", "#2a7f9e", "#2DD4BF", "#b7e36a", "#F5C451"]
-FONT = "Inter, Segoe UI, sans-serif"
+MAP_SCALE = ["#1A2740", "#27496b", "#3E8C90", "#7fbf9e", "#d9c27a", "#E0B564"]
+FONT = "IBM Plex Sans, Segoe UI, sans-serif"
 # Default colour cycle for any chart that has no explicit colour map
 px.defaults.color_discrete_sequence = [BLUE, TEAL, GOLD, ROSE, VIOLET, "#38BDF8", "#F472B6", "#A3E635"]
 # Small symbols reused in text (kept as constants because Python 3.10 f-strings cannot contain a backslash)
@@ -73,87 +73,141 @@ PLOTLY_CFG = {"displaylogo": False, "modeBarButtonsToRemove": ["lasso2d", "selec
 st.markdown(
     """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-html, body, [class*="css"], .stMarkdown, button, input, textarea { font-family: 'Inter', sans-serif !important; }
-.stApp { background:
-   radial-gradient(900px 520px at 8% -8%, rgba(96,165,250,.16), transparent 60%),
-   radial-gradient(800px 480px at 100% 0%, rgba(45,212,191,.13), transparent 58%),
-   radial-gradient(700px 500px at 60% 110%, rgba(167,139,250,.10), transparent 60%), #070B14; color: #E6EAF2; }
+/* ---- fonts: Fraunces (serif display), IBM Plex Sans (text), IBM Plex Mono (labels) */
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+:root { --ink:#0F1626; --ink2:#161F35; --line:#2B3A5C; --paper:#F3EFE2; --paper2:#E6DEC4; --brass:#C9973E; --brass2:#E0B564; --teal:#5AACB0; --rust:#B5563C; --text:#ECE7D8; --muted:#9AA4BD; }
+html, body, [class*="css"], .stMarkdown, button, input, textarea { font-family: 'IBM Plex Sans', sans-serif !important; }
+.stApp { background: var(--ink); color: var(--text); }
+/* slowly drifting aurora light behind the page */
+.stApp:before { content:""; position:fixed; inset:-20%; pointer-events:none; z-index:0;
+  background: radial-gradient(600px 420px at 20% 18%, rgba(201,151,62,.17), transparent 62%), radial-gradient(640px 460px at 82% 12%, rgba(62,140,144,.17), transparent 62%), radial-gradient(560px 480px at 60% 88%, rgba(181,86,60,.11), transparent 62%);
+  animation: drift 22s ease-in-out infinite alternate; }
+@keyframes drift { from { transform: translate3d(-2%,-1%,0) scale(1); } to { transform: translate3d(3%,2%,0) scale(1.07); } }
 [data-testid="stHeader"] { background: transparent; }
 [data-testid="stToolbar"], [data-testid="stDecoration"], footer, [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"] { display: none !important; }
-.block-container { padding-top: .8rem; padding-bottom: 2.2rem; max-width: 1480px; }
-h1, h2, h3, h4 { letter-spacing: -.01em; }
+.block-container { position:relative; z-index:1; padding-top:.8rem; padding-bottom:2.2rem; max-width:1480px; }
+h1, h2, h3, h4 { font-family:'Fraunces', Georgia, serif !important; letter-spacing:-.01em; }
 
 /* ---- top bar */
-.st-key-topbar { position: sticky; top: .4rem; z-index: 60; padding-bottom: 22px !important; background: rgba(9,14,26,.78); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-   border: 1px solid rgba(255,255,255,.09); border-radius: 18px; padding: 10px 18px; margin-bottom: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
-.brand { display: flex; align-items: center; gap: 12px; }
-.brand .nm { font-weight: 800; font-size: 1.15rem; line-height: 1.1; background: linear-gradient(90deg,#fff,#a5f3fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-.brand .sb { font-size: .72rem; color: #94A3B8; letter-spacing: .06em; text-transform: uppercase; }
-.stepinfo { text-align: center; }
-.stepinfo .grp { font-size: .68rem; letter-spacing: .14em; color: #2DD4BF; font-weight: 700; text-transform: uppercase; }
-.stepinfo .ttl { font-size: 1.05rem; font-weight: 700; color: #fff; }
-.prog { display: flex; gap: 4px; margin-top: 6px; }
-.prog i { flex: 1; height: 4px; border-radius: 4px; background: rgba(255,255,255,.10); }
-.prog i.done { background: linear-gradient(90deg,#2DD4BF,#60A5FA); opacity: .55; }
-.prog i.on { background: linear-gradient(90deg,#F5C451,#fb923c); box-shadow: 0 0 12px rgba(245,196,81,.7); }
-.stButton > button { border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.05); color: #E6EAF2; font-weight: 600; transition: all .2s; }
-.stButton > button:hover { border-color: #2DD4BF; color: #fff; transform: translateY(-1px); }
-.st-key-next_top button, .st-key-next_bot button, .st-key-start_btn button { background: linear-gradient(90deg,#2DD4BF,#60A5FA) !important; color: #05121c !important; border: 0 !important; font-weight: 700 !important; box-shadow: 0 6px 22px rgba(45,212,191,.28); }
-.st-key-next_top button:hover, .st-key-next_bot button:hover, .st-key-start_btn button:hover { filter: brightness(1.08); transform: translateY(-2px); }
+.st-key-topbar { position: sticky; top: .4rem; z-index: 60; padding: 10px 18px 22px 18px !important; background: rgba(15,22,38,.82); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border:1px solid var(--line); border-radius:14px; margin-bottom:14px; box-shadow:0 12px 40px rgba(0,0,0,.35); }
+.brand { display:flex; align-items:center; gap:12px; }
+.brand .nm { font-family:'Fraunces', serif; font-weight:700; font-size:1.25rem; line-height:1.1; color:var(--text); }
+.brand .sb { font-family:'IBM Plex Mono', monospace; font-size:.66rem; color:var(--muted); letter-spacing:.08em; text-transform:uppercase; }
+.stepinfo { text-align:center; }
+.stepinfo .grp { font-family:'IBM Plex Mono', monospace; font-size:.66rem; letter-spacing:.14em; color:var(--brass2); text-transform:uppercase; }
+.stepinfo .ttl { font-family:'Fraunces', serif; font-size:1.15rem; font-weight:600; color:var(--text); }
+.prog { display:flex; gap:3px; margin-top:6px; }
+.prog i { flex:1; height:3px; border-radius:3px; background: rgba(255,255,255,.11); }
+.prog i.done { background: var(--brass); opacity:.55; }
+.prog i.on { background: var(--brass2); box-shadow:0 0 12px rgba(224,181,100,.8); }
+.stButton > button { border-radius:8px; border:1px solid var(--line); background: rgba(255,255,255,.03); color:var(--text); font-weight:600; transition: all .22s; }
+.stButton > button:hover { border-color: var(--brass2); color:var(--brass2); transform: translateY(-1px); }
+.st-key-next_top button, .st-key-next_bot button, .st-key-start_btn button { background: linear-gradient(90deg,#C9973E,#E0B564) !important; color:#141b2c !important; border:0 !important; font-weight:700 !important; box-shadow:0 8px 24px rgba(201,151,62,.28); }
+.st-key-next_top button:hover, .st-key-next_bot button:hover, .st-key-start_btn button:hover { filter:brightness(1.07); transform: translateY(-2px); }
 
-/* ---- cards */
-[data-testid="stVerticalBlockBorderWrapper"] { border-radius: 20px !important; border: 1px solid rgba(255,255,255,.09) !important; background: linear-gradient(160deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); }
-.kick { font-size: .72rem; letter-spacing: .16em; font-weight: 700; color: #F5C451; text-transform: uppercase; }
-.h { font-size: 1.55rem; font-weight: 800; line-height: 1.15; margin: 2px 0 6px 0; color: #fff; }
-.d { color: #AEB9CC; font-size: .95rem; line-height: 1.5; margin-bottom: 10px; }
-.pill { display: inline-block; font-size: .74rem; padding: 3px 11px; border-radius: 30px; margin: 0 6px 6px 0; background: rgba(96,165,250,.12); border: 1px solid rgba(96,165,250,.28); color: #cfe3ff; }
-.pill b { color: #fff; font-weight: 600; margin-right: 4px; }
-.pill.g { background: rgba(245,196,81,.10); border-color: rgba(245,196,81,.30); color: #fde7b0; }
-.take { margin-top: 12px; padding: 12px 15px; border-radius: 14px; background: linear-gradient(135deg, rgba(45,212,191,.12), rgba(96,165,250,.06)); border: 1px solid rgba(45,212,191,.25); color: #E3EEF6; font-size: .92rem; line-height: 1.5; }
-.take span { display: block; font-size: .66rem; letter-spacing: .16em; color: #2DD4BF; font-weight: 700; text-transform: uppercase; margin-bottom: 3px; }
-.take b { color: #F5C451; }
+/* ---- cards: every bordered box fades up when it appears */
+[data-testid="stVerticalBlockBorderWrapper"] { border-radius:14px !important; border:1px solid var(--line) !important; background: linear-gradient(170deg, rgba(30,42,68,.72), rgba(20,29,50,.62)); animation: rise .6s ease both; transition: border-color .25s, box-shadow .25s; }
+[data-testid="stVerticalBlockBorderWrapper"]:hover { border-color: rgba(224,181,100,.45) !important; box-shadow: 0 14px 38px rgba(0,0,0,.28); }
+@keyframes rise { from { opacity:0; transform: translateY(16px); } to { opacity:1; transform:none; } }
+.kick { font-family:'IBM Plex Mono', monospace; font-size:.7rem; letter-spacing:.14em; font-weight:500; color:var(--brass2); text-transform:uppercase; }
+.h { font-family:'Fraunces', serif; font-size:1.75rem; font-weight:600; line-height:1.14; margin:4px 0 8px 0; color:var(--text); }
+.d { color:#B9C1D6; font-size:.95rem; line-height:1.6; margin-bottom:10px; }
+.pill { display:inline-block; font-family:'IBM Plex Mono', monospace; font-size:.68rem; padding:3px 10px; border-radius:4px; margin:0 6px 6px 0; background: rgba(90,172,176,.12); border:1px solid rgba(90,172,176,.32); color:#cbeaec; }
+.pill b { color:#fff; font-weight:600; margin-right:5px; }
+.pill.g { background: rgba(201,151,62,.12); border-color: rgba(201,151,62,.36); color:#f3dcac; }
+.take { margin-top:14px; padding:14px 16px; border-left:3px solid var(--brass); border-radius:0 10px 10px 0; background: rgba(201,151,62,.09); color:#EDE7D6; font-size:.93rem; line-height:1.6; }
+.take span { display:block; font-family:'IBM Plex Mono', monospace; font-size:.64rem; letter-spacing:.16em; color:var(--brass2); text-transform:uppercase; margin-bottom:4px; }
+.take b { color:var(--brass2); }
 
-/* ---- hero, tiles, kpi */
-.hero { position: relative; overflow: hidden; border-radius: 26px; padding: 34px 40px; margin-bottom: 14px; border: 1px solid transparent;
-   background: linear-gradient(135deg,#0d1730,#0b2230 55%,#1b1a35) padding-box, linear-gradient(120deg, rgba(45,212,191,.7), rgba(96,165,250,.45), rgba(167,139,250,.6)) border-box; }
-.hero:before { content:""; position:absolute; right:-80px; top:-90px; width:380px; height:380px; border-radius:50%; background: radial-gradient(circle, rgba(96,165,250,.28), transparent 65%); }
-.hero:after { content:""; position:absolute; left:30%; bottom:-140px; width:420px; height:300px; border-radius:50%; background: radial-gradient(circle, rgba(167,139,250,.18), transparent 65%); }
-.hero .row { display:flex; align-items:center; gap:30px; position:relative; z-index:2; }
-.hero h1 { margin:0; font-size:3.1rem; font-weight:800; background: linear-gradient(90deg,#fff 10%,#a5f3fc 55%,#F5C451); -webkit-background-clip:text; -webkit-text-fill-color:transparent; line-height:1.05; }
-.hero p { color:#C3CEE0; font-size:1.08rem; max-width:760px; margin:10px 0 14px 0; line-height:1.55; }
-.chip { display:inline-block; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.14); border-radius:30px; padding:4px 14px; font-size:.8rem; color:#eef2fb; margin:0 8px 6px 0; }
-.globe { animation: bob 6s ease-in-out infinite; filter: drop-shadow(0 14px 30px rgba(45,212,191,.35)); }
-.orb { transform-box: view-box; transform-origin: 50% 50%; animation: spin 16s linear infinite; }
+/* ---- hero */
+.hero { position:relative; overflow:hidden; border-radius:18px; padding:44px 46px 34px; margin-bottom:14px; border:1px solid var(--line); background: linear-gradient(135deg,#141d33,#101a2e 55%,#1b1d2b); animation: rise .7s ease both; }
+.hero:before { content:""; position:absolute; inset:0; opacity:.35; background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size:46px 46px; -webkit-mask-image: radial-gradient(70% 90% at 85% 10%, #000, transparent 75%); mask-image: radial-gradient(70% 90% at 85% 10%, #000, transparent 75%); }
+.hero:after { content:""; position:absolute; right:-140px; top:-180px; width:520px; height:520px; border-radius:50%; background: radial-gradient(circle at 30% 30%, rgba(201,151,62,.24), transparent 65%); }
+.hero .row { display:flex; align-items:center; gap:34px; position:relative; z-index:2; }
+.hero h1 { margin:6px 0 0; font-size:3.8rem; font-weight:600; line-height:1.02; color:var(--text); }
+.hero h1 em { font-style:italic; font-weight:500; background: linear-gradient(90deg,#E0B564,#f5e2b4,#E0B564); background-size:200% 100%; -webkit-background-clip:text; -webkit-text-fill-color:transparent; animation: shine 6s linear infinite; }
+@keyframes shine { to { background-position: -200% 0; } }
+.hero p { color:#B9C1D6; font-size:1.1rem; max-width:760px; margin:12px 0 16px; line-height:1.6; }
+.chip { display:inline-block; font-family:'IBM Plex Mono', monospace; background: rgba(255,255,255,.04); border:1px solid var(--line); border-radius:4px; padding:5px 12px; font-size:.74rem; color:var(--text); margin:0 8px 6px 0; }
+.globe { animation: bob 6s ease-in-out infinite; filter: drop-shadow(0 16px 32px rgba(201,151,62,.30)); }
+.orb { transform-box: view-box; transform-origin:50% 50%; animation: spin 16s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-@keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
-.tile { border-radius:16px; padding:14px 16px; background: rgba(255,255,255,.045); border:1px solid rgba(255,255,255,.08); }
-.tile small { display:block; color:#94A3B8; font-size:.7rem; letter-spacing:.12em; text-transform:uppercase; }
-.tile b { font-size:1.6rem; font-weight:800; color:#fff; }
-.kpi { border-radius:18px; padding:14px 16px 8px 16px; background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.02)); border:1px solid rgba(255,255,255,.09); border-top:3px solid var(--c,#2DD4BF); transition: transform .2s, box-shadow .2s; }
-.kpi:hover { transform: translateY(-4px); box-shadow: 0 14px 34px rgba(0,0,0,.35); }
-.kpi .l { color:#94A3B8; font-size:.7rem; letter-spacing:.12em; text-transform:uppercase; }
-.kpi .v { font-size:1.75rem; font-weight:800; color:#fff; line-height:1.2; }
+@keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+
+/* ---- numbers that count up (CSS only) */
+@property --n { syntax: '<integer>'; initial-value: 0; inherits: false; }
+.count { --n: var(--to); counter-reset: n var(--n); animation: countup 1.8s cubic-bezier(.2,.7,.2,1) both; }
+.count:after { content: counter(n); }
+@keyframes countup { from { --n: 0; } to { --n: var(--to); } }
+.stats { display:grid; grid-template-columns: repeat(5, 1fr); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:12px; overflow:hidden; margin-bottom:14px; }
+.stats div { background:var(--ink2); padding:18px 20px; }
+.stats b { display:block; font-family:'Fraunces', serif; font-size:2.3rem; font-weight:600; color:var(--brass2); line-height:1.1; }
+.stats small { font-family:'IBM Plex Mono', monospace; font-size:.66rem; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+/* ---- scrolling fact ticker */
+.ticker { overflow:hidden; border-top:1px solid var(--line); border-bottom:1px solid var(--line); margin:0 0 16px; padding:9px 0; white-space:nowrap; }
+.ticker div { display:inline-block; animation: slide 38s linear infinite; font-family:'IBM Plex Mono', monospace; font-size:.78rem; color:var(--muted); }
+.ticker b { color:var(--brass2); font-weight:600; }
+.ticker span { margin-right:46px; }
+@keyframes slide { to { transform: translateX(-50%); } }
+
+/* ---- parchment cards for the data slides */
+.sheet { background:var(--paper); border-radius:16px; padding:26px 28px; color:#1B2233; margin-bottom:14px; animation: rise .6s ease both; }
+.sheet .kick { color:#8F6C2C; }
+.sheet .h { color:#1B2233; }
+.sheet .d { color:#5B6472; }
+.grid5 { display:grid; grid-template-columns: repeat(5, 1fr); border-top:1px solid var(--paper2); border-left:1px solid var(--paper2); }
+.gcard { padding:20px 18px 18px; border-right:1px solid var(--paper2); border-bottom:1px solid var(--paper2); transition: background .25s, transform .25s, box-shadow .25s; animation: rise .6s ease both; }
+.gcard:hover { background:#fff; transform: translateY(-4px); box-shadow:0 14px 28px rgba(27,34,51,.14); }
+.gcard .num { font-family:'Fraunces', serif; font-size:2.6rem; font-weight:600; color:#8F6C2C; line-height:1; }
+.gcard .t { font-weight:700; font-size:.95rem; margin:12px 0 6px; color:#1B2233; }
+.gcard .x { font-size:.82rem; line-height:1.55; color:#5B6472; }
+.gcard .bar { height:4px; background:var(--paper2); margin-top:12px; border-radius:4px; overflow:hidden; }
+.gcard .bar i { display:block; height:100%; background:var(--brass); animation: grow 1.4s ease both; }
+@keyframes grow { from { width:0; } }
+.note { border-left:3px solid var(--rust); background: rgba(181,86,60,.10); padding:16px 20px; margin-top:18px; font-size:.9rem; line-height:1.65; color:#4a3a35; }
+.note .t { font-family:'IBM Plex Mono', monospace; color:var(--rust); font-size:.74rem; margin-bottom:6px; }
+.eq { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-top:6px; }
+.eq div { flex:1; min-width:120px; border:1px solid var(--paper2); padding:14px 16px; background:#FBF8EF; border-radius:10px; }
+.eq div b { display:block; font-family:'Fraunces', serif; font-size:2rem; font-weight:600; color:#8F6C2C; line-height:1.1; }
+.eq div small { font-size:.76rem; color:#5B6472; }
+.eq i { font-style:normal; font-family:'Fraunces', serif; font-size:1.8rem; color:var(--brass); }
+.flow { display:grid; grid-template-columns: repeat(5, 1fr); gap:12px; margin-top:8px; }
+.flow div { position:relative; border:1px solid var(--line); border-radius:10px; padding:14px; background: var(--ink2); animation: rise .6s ease both; }
+.flow div:not(:last-child):after { content:"\\2192"; position:absolute; right:-12px; top:50%; transform:translateY(-50%); color:var(--brass2); z-index:2; }
+.flow small { display:block; font-family:'IBM Plex Mono', monospace; color:var(--brass2); font-size:.66rem; margin-bottom:4px; }
+.flow b { display:block; color:var(--text); font-size:.95rem; }
+.flow span { color:var(--muted); font-size:.8rem; line-height:1.45; }
+
+/* ---- small tiles, KPI, steps, model strip */
+.tile { border-radius:10px; padding:14px 16px; background: rgba(255,255,255,.035); border:1px solid var(--line); }
+.tile small { display:block; font-family:'IBM Plex Mono', monospace; color:var(--muted); font-size:.64rem; letter-spacing:.1em; text-transform:uppercase; }
+.tile b { font-family:'Fraunces', serif; font-size:1.7rem; font-weight:600; color:var(--brass2); }
+.kpi { border-radius:12px; padding:14px 16px 8px; background: var(--ink2); border:1px solid var(--line); border-top:3px solid var(--c,#C9973E); transition: transform .22s, box-shadow .22s; animation: rise .6s ease both; }
+.kpi:hover { transform: translateY(-4px); box-shadow:0 14px 34px rgba(0,0,0,.35); }
+.kpi .l { font-family:'IBM Plex Mono', monospace; color:var(--muted); font-size:.64rem; letter-spacing:.1em; text-transform:uppercase; }
+.kpi .v { font-family:'Fraunces', serif; font-size:1.85rem; font-weight:600; color:var(--text); line-height:1.25; }
 .kpi .dl { font-size:.78rem; margin-top:2px; }
 .kpi svg { display:block; margin-top:4px; }
 .step { display:flex; gap:12px; align-items:flex-start; margin-bottom:12px; }
-.step .n { flex:0 0 30px; height:30px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-weight:800; color:#07121b; background:linear-gradient(135deg,#F5C451,#fb923c); }
-.step div { color:#C3CEE0; font-size:.93rem; line-height:1.45; } .step b { color:#fff; }
-.spec { display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; margin: 2px 0 14px 0; }
-.spec div { border-radius:14px; padding:11px 14px; background:rgba(96,165,250,.07); border:1px solid rgba(96,165,250,.20); }
-.spec small { display:block; color:#7FB1F2; font-size:.64rem; letter-spacing:.16em; text-transform:uppercase; font-weight:700; }
-.spec b { color:#fff; font-size:.95rem; font-weight:600; }
-.spot { border-radius:16px; padding:14px 16px; background: linear-gradient(135deg, rgba(96,165,250,.14), rgba(45,212,191,.10)); border:1px solid rgba(96,165,250,.30); }
-.spot h4 { margin:0 0 6px 0; color:#F5C451; }
-.foot { text-align:center; color:#64748B; font-size:.76rem; margin-top:18px; }
-.stTabs [data-baseweb="tab-list"] { gap:6px; background:rgba(255,255,255,.04); padding:5px; border-radius:14px; border:1px solid rgba(255,255,255,.08); }
-.stTabs [data-baseweb="tab"] { border-radius:10px; padding:7px 16px; height:auto; color:#9fb0c8; font-weight:600; }
-.stTabs [aria-selected="true"] { background:linear-gradient(90deg,#2DD4BF,#60A5FA); color:#05121c !important; }
+.step .n { flex:0 0 30px; height:30px; border-radius:6px; display:flex; align-items:center; justify-content:center; font-family:'Fraunces', serif; font-weight:700; color:#141b2c; background:var(--brass2); }
+.step div { color:#B9C1D6; font-size:.93rem; line-height:1.5; } .step b { color:var(--text); }
+.spec { display:grid; grid-template-columns: repeat(3, 1fr); gap:1px; margin:2px 0 14px; background:var(--line); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+.spec div { padding:12px 15px; background:var(--ink2); }
+.spec small { display:block; font-family:'IBM Plex Mono', monospace; color:var(--teal); font-size:.62rem; letter-spacing:.14em; text-transform:uppercase; }
+.spec b { color:var(--text); font-size:.95rem; font-weight:600; }
+.spot { border-radius:12px; padding:14px 16px; background: rgba(62,140,144,.12); border:1px solid rgba(90,172,176,.36); }
+.spot h4 { margin:0 0 6px; color:var(--brass2); }
+.foot { text-align:center; font-family:'IBM Plex Mono', monospace; color:#66708a; font-size:.68rem; margin-top:18px; }
+.stTabs [data-baseweb="tab-list"] { gap:6px; background: rgba(255,255,255,.04); padding:5px; border-radius:10px; border:1px solid var(--line); }
+.stTabs [data-baseweb="tab"] { border-radius:6px; padding:7px 16px; height:auto; color:var(--muted); font-weight:600; }
+.stTabs [aria-selected="true"] { background:var(--brass2); color:#141b2c !important; }
 .stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] { display:none; }
-div[data-baseweb="select"] > div { border-radius:12px; background: rgba(255,255,255,.05); }
-.stMultiSelect div[data-baseweb="tag"] { background: rgba(96,165,250,.25) !important; color:#fff; border-radius:8px; }
-[data-testid="stExpander"] { border-radius:16px; border:1px solid rgba(255,255,255,.09); background: rgba(255,255,255,.03); }
-@media (max-width: 900px) { .hero h1 { font-size:2.1rem; } .spec { grid-template-columns: 1fr; } .hero .row { flex-direction:column; align-items:flex-start; } }
+div[data-baseweb="select"] > div { border-radius:8px; background: rgba(255,255,255,.04); }
+.stMultiSelect div[data-baseweb="tag"] { background: rgba(201,151,62,.25) !important; color:#fff; border-radius:4px; }
+[data-testid="stExpander"] { border-radius:12px; border:1px solid var(--line); background: rgba(255,255,255,.025); }
+@media (max-width: 1100px) { .grid5 { grid-template-columns: repeat(2, 1fr); } .stats, .flow { grid-template-columns: repeat(2, 1fr); } .flow div:after { display:none; } }
+@media (max-width: 900px) { .hero { padding:28px 22px; } .hero h1 { font-size:2.5rem; } .spec { grid-template-columns:1fr; } .hero .row { flex-direction:column; align-items:flex-start; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 </style>
 """,
     unsafe_allow_html=True,
@@ -165,7 +219,7 @@ div[data-baseweb="select"] > div { border-radius:12px; background: rgba(255,255,
 def logo(size=64, animate=False):
     cls = "globe" if animate else ""
     return f"""<svg class="{cls}" width="{size}" height="{size}" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-<defs><radialGradient id="gb" cx="34%" cy="28%" r="80%"><stop offset="0" stop-color="#9be7ff"/><stop offset=".45" stop-color="#2a7fd0"/><stop offset="1" stop-color="#0b1f4d"/></radialGradient>
+<defs><radialGradient id="gb" cx="34%" cy="28%" r="80%"><stop offset="0" stop-color="#f5e2b4"/><stop offset=".45" stop-color="#3E8C90"/><stop offset="1" stop-color="#0F1626"/></radialGradient>
 <linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2DD4BF"/><stop offset="1" stop-color="#60A5FA"/></linearGradient></defs>
 <circle cx="50" cy="50" r="33" fill="url(#gb)"/>
 <path d="M31 36c5-6 13-8 17-4 3 3-1 6 3 9s9 0 8 6-8 6-10 12-8 7-12 3-6-9-4-14-5-8-2-12z" fill="#2DD4BF" fill-opacity=".72"/>
@@ -261,9 +315,9 @@ ALLC, ALLI = sorted(cy.Continent.unique()), INCOME_ORDER
 
 # ====================================================================== guided tour
 # STEP 6 - THE GUIDED TOUR
-# STEPS: the 18 slides in order. Each item is (slide title, group name). The group name is shown above the title in the top bar.
+# STEPS: the 20 slides in order. Each item is (slide title, group name). The group name is shown above the title in the top bar.
 STEPS = [
-    ("Welcome", "Welcome"), ("The world at a glance", "Insights"), ("Income and life expectancy", "Insights"), ("Life expectancy by continent", "Insights"),
+    ("Welcome", "Welcome"), ("Meet the dataset", "The data"), ("Inside the columns", "The data"), ("The world at a glance", "Insights"), ("Income and life expectancy", "Insights"), ("Life expectancy by continent", "Insights"),
     ("The digital divide", "Insights"), ("Development across income groups", "Insights"), ("The sector mix of economies", "Insights"),
     ("Indicators linked to life expectancy", "Insights"), ("Emissions and income", "Insights"), ("Leaders and biggest improvers", "Insights"),
     ("Population and wealth", "Insights"), ("Country Explorer", "Explorer"), ("Predict life expectancy", "Machine learning"),
@@ -586,10 +640,25 @@ def forecast_table(_cy, metric, horizon, key):
 #
 # SLIDE 1 - WELCOME: hero banner, about card, how-to-use card and KPI snapshot of the current selection
 def s_welcome():
-    st.markdown(f'<div class="hero"><div class="row">{logo(150, True)}<div><div class="kick">Data Visualization Lab \u00b7 BISL504-C</div><h1>Insight Atlas</h1>'
-                f'<p>Thirty years of global development in one guided tour. Explore ten interactive graphs, compare countries, then let machine learning predict, group and forecast.</p>'
-                f'<span class="chip">\U0001F4CA {n_rows:,} rows</span><span class="chip">\U0001F9E9 {n_cols_raw} indicators</span><span class="chip">\U0001F30D {cy.Country.nunique()} countries</span>'
-                f'<span class="chip">\U0001F4C5 {y0}\u2013{y1}</span><span class="chip">\U0001F916 3 ML models</span></div></div></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="hero"><div class="row">{logo(160, True)}<div><div class="kick">Data Visualization Lab \u00b7 BISL504</div><h1>Insight <em>Atlas</em></h1>'
+                f'<p>A country-by-country atlas of economic, social, environmental and governance indicators. Meet the data, explore ten interactive graphs, then let machine learning predict, group and forecast.</p>'
+                f'<span class="chip">Power BI + Python</span><span class="chip">{y0}\u2013{y1}</span><span class="chip">3 machine-learning views</span></div></div></div>', unsafe_allow_html=True)
+    # five big numbers that count up when the slide opens (pure CSS animation)
+    st.markdown(f'<div class="stats"><div><b><span class="count" style="--to:{n_rows // 1000}"></span>,{n_rows % 1000:03d}</b><small>rows of data</small></div>'
+                f'<div><b><span class="count" style="--to:{n_cols_raw}"></span></b><small>columns</small></div>'
+                f'<div><b><span class="count" style="--to:{cy.Country.nunique()}"></span></b><small>countries</small></div>'
+                f'<div><b><span class="count" style="--to:{y1 - y0 + 1}"></span></b><small>years of history</small></div>'
+                f'<div><b><span class="count" style="--to:9"></span></b><small>sectors per country-year</small></div></div>', unsafe_allow_html=True)
+    # moving line of headline findings, calculated from the data (written twice so the scroll loops smoothly)
+    le = cy.groupby("Year").Life_Expectancy_Years.mean()
+    net = cy.groupby("Year").Internet_Penetration_Pct.mean()
+    hdi = cy[cy.Year == y1].sort_values("Human_Development_Index")
+    facts = (f'<span>Life expectancy <b>{le.iloc[0]:.1f} \u2192 {le.iloc[-1]:.1f} years</b></span>'
+             f'<span>Internet users <b>{net.iloc[0]:.1f}% \u2192 {net.iloc[-1]:.0f}%</b></span>'
+             f'<span>Highest HDI in {y1} <b>{hdi.Country.iloc[-1]}</b></span>'
+             f'<span>Lowest HDI in {y1} <b>{hdi.Country.iloc[0]}</b></span>'
+             f'<span>Unique country-years <b>{len(cy):,}</b></span>')
+    st.markdown(f'<div class="ticker"><div>{facts}{facts}</div></div>', unsafe_allow_html=True)
     # left card = what the project is and dataset facts; right card = how to use the tour
     a, b = st.columns([1.35, 1], gap="large")
     with a:
@@ -627,6 +696,69 @@ def s_welcome():
         st.dataframe(f.sample(min(200, len(f)), random_state=1).sort_values(["Country", "Year"]).head(100), width="stretch", height=280)
 
 
+# DATA SLIDE 1 - MEET THE DATASET: how the rows are built, who is in it, and what one country-year looks like
+def s_data():
+    n_cy, n_ct = len(cy), cy.Country.nunique()
+    st.markdown(f'<div class="sheet"><div class="kick">The data \u00b7 1 of 2</div><div class="h">How {n_rows:,} rows are built</div>'
+                f'<div class="d">Each row is one country, in one year, for one economic sector: <b>Country \u00d7 Year \u00d7 Sector</b>.</div>'
+                f'<div class="eq"><div><b><span class="count" style="--to:{n_ct}"></span></b><small>countries</small></div><i>\u00d7</i>'
+                f'<div><b><span class="count" style="--to:{y1 - y0 + 1}"></span></b><small>years ({y0}\u2013{y1})</small></div><i>=</i>'
+                f'<div><b>{n_cy:,}</b><small>unique country-years</small></div><i>\u00d7</i>'
+                f'<div><b><span class="count" style="--to:9"></span></b><small>sector rows each</small></div><i>=</i>'
+                f'<div><b>{n_rows:,}</b><small>rows in the file</small></div></div></div>', unsafe_allow_html=True)
+    A, B, C = st.columns([1, 1, 1.35], gap="medium")
+    one = cy[cy.Year == y1]
+    with A, st.container(border=True):
+        st.markdown('<div class="kick">Countries by continent</div>', unsafe_allow_html=True)
+        cc = one.Continent.value_counts()
+        fig = go.Figure(go.Pie(labels=cc.index, values=cc.values, hole=.64, marker=dict(colors=[CONT_COL[c] for c in cc.index], line=dict(color="#161F35", width=2)), textinfo="value", sort=False))
+        fig.add_annotation(text=f"<b>{n_ct}</b><br>countries", showarrow=False, font=dict(size=18))
+        style(fig, 330)
+        st.plotly_chart(fig, width="stretch", config=PLOTLY_CFG)
+    with B, st.container(border=True):
+        st.markdown(f'<div class="kick">Income groups in {y1}</div>', unsafe_allow_html=True)
+        ic = one.Income_Group.value_counts().reindex(INCOME_ORDER)
+        fig = go.Figure(go.Bar(x=ic.values, y=[i.replace(" income", "") for i in ic.index], orientation="h", marker_color=[ROSE, GOLD, TEAL, BLUE], text=ic.values, textposition="outside"))
+        fig.update_xaxes(visible=False, range=[0, ic.max() * 1.18])
+        fig.update_yaxes(autorange="reversed")
+        style(fig, 330, False)
+        st.plotly_chart(fig, width="stretch", config=PLOTLY_CFG)
+    with C, st.container(border=True):
+        st.markdown('<div class="kick">What one country-year looks like</div>', unsafe_allow_html=True)
+        names = sorted(cy.Country.unique())
+        who = st.selectbox("Country", names, index=names.index("India") if "India" in names else 0, key="rowpick")
+        rows = sec[(sec.Country == who) & (sec.Year == y1)][["Economic_Sector", "Sector_GDP_Contribution_Pct"]].copy()
+        rows["GDP per capita"] = one[one.Country == who].GDP_Per_Capita_USD.iloc[0]
+        rows.columns = ["Sector", "Share of GDP %", "GDP per capita (USD)"]
+        st.dataframe(rows, hide_index=True, width="stretch", height=318)
+        take(f"The GDP per capita of <b>{who}</b> repeats on every sector row. Adding the column would count it nine times, so the app keeps <b>one row per country-year</b>.")
+
+
+# DATA SLIDE 2 - INSIDE THE COLUMNS: the 106 columns grouped, a data-quality note and the pipeline
+# (the counts are of the original file; the online copy keeps only the 28 columns the app needs)
+def s_columns():
+    groups = [(11, "Identity & Geography", "Country, ISO3 code, continent, region, income group, capital, currency, area"),
+              (10, "Membership Flags", "G7, G20, BRICS, EU, NATO, OPEC, UN, nuclear weapons, landlocked, island"),
+              (4, "Structural / Time", "Year, decade, record date, economic sector"),
+              (13, "Demographics", "Population, growth, density, urbanisation, life expectancy, fertility, migration"),
+              (30, "Economic & Macro", "GDP (nominal and PPP), inflation, unemployment, debt, trade, poverty, Gini"),
+              (8, "Sector-Specific", "GDP contribution, employment share, productivity, output, sector wage"),
+              (12, "Education & Health", "Literacy, enrolment, spending, hospital beds, doctors, vaccination"),
+              (10, "Environment & Infrastructure", "CO2, renewables, forest, electricity, water, energy, internet, R&D"),
+              (6, "Governance & Wellbeing", "Corruption, democracy, HDI, happiness, gender inequality, homicide"),
+              (2, "Tourism", "Tourist arrivals and tourism revenue")]
+    cards = "".join(f'<div class="gcard" style="animation-delay:{i * .07:.2f}s"><div class="num"><span class="count" style="--to:{n}"></span></div><div class="t">{t}</div><div class="x">{x}</div>'
+                    f'<div class="bar"><i style="width:{n / 30:.0%}"></i></div></div>' for i, (n, t, x) in enumerate(groups))
+    st.markdown(f'<div class="sheet"><div class="kick">The data \u00b7 2 of 2</div><div class="h">Inside the {n_cols_raw} columns</div>'
+                f'<div class="d">82 numeric, 14 text and 10 true/false columns, grouped by what they describe.</div><div class="grid5">{cards}</div>'
+                '<div class="note"><div class="t">Data quality note</div>Profiling with pandas shows <b>zero missing values</b> in all 106 columns, national figures repeat exactly across the nine sector rows, '
+                'and a few values fall outside real-world limits (Democracy Index goes below 0). This behaves like a <b>practice dataset</b>, so the findings describe this data and are not official statistics.</div></div>', unsafe_allow_html=True)
+    st.markdown('<div class="kick" style="margin:4px 0 2px">From raw file to insight</div>', unsafe_allow_html=True)
+    flow = [("01", "Raw CSV", f"{n_rows:,} rows, {n_cols_raw} columns"), ("02", "Select", "Keep the 28 columns we use"), ("03", "Clean", f"One row per country-year: {len(cy):,}"),
+            ("04", "Visualise", "Ten interactive graphs and an explorer"), ("05", "Model", "Predict, group and forecast")]
+    st.markdown('<div class="flow">' + "".join(f'<div style="animation-delay:{i * .12:.2f}s"><small>{n}</small><b>{t}</b><span>{x}</span></div>' for i, (n, t, x) in enumerate(flow)) + "</div>", unsafe_allow_html=True)
+
+
 # INSIGHT 1 - WORLD MAP (choropleth)
 # Every country coloured by a measure the user picks. Clicking a country (or using the picker) opens its profile.
 def s_map():
@@ -641,7 +773,7 @@ def s_map():
         # choropleth = map coloured by value; ISO3 country codes tell Plotly which shape to colour
         fig = px.choropleth(fmap, locations="ISO3_Code", color=mc, hover_name="Country", custom_data=["Country"],
                             color_continuous_scale="Inferno" if mc == "CO2_Emissions_Per_Capita_Tons" else MAP_SCALE, labels={mc: msel})
-        fig.update_geos(showframe=False, showcoastlines=False, projection_type="natural earth", bgcolor="rgba(0,0,0,0)", landcolor="#18223a", showland=True)
+        fig.update_geos(showframe=False, showcoastlines=False, projection_type="natural earth", projection_rotation=dict(lon=10), bgcolor="rgba(0,0,0,0)", landcolor="#18223a", showland=True)
         style(fig, 560, False)
         fig.update_layout(coloraxis_colorbar=dict(title="", thickness=12, len=.7), margin=dict(l=0, r=0, t=0, b=0))
         # on_select='rerun' makes the map clickable: a click reruns the script and returns the clicked country in ev
@@ -1169,13 +1301,19 @@ def s_concl():
 
 # STEP 13 - RUN THE TOUR
 # SLIDES lists the slide functions in the same order as STEPS; the current step number picks which one to run.
-SLIDES = [s_welcome, s_map, s_bubble, s_life, s_internet, s_hdi, s_sector, s_drivers, s_co2, s_rank, s_tree, s_explorer, s_ml1, s_ml2, s_ml3, s_problems, s_team, s_concl]
+SLIDES = [s_welcome, s_data, s_columns, s_map, s_bubble, s_life, s_internet, s_hdi, s_sector, s_drivers, s_co2, s_rank, s_tree, s_explorer, s_ml1, s_ml2, s_ml3, s_problems, s_team, s_concl]
 
 # if the filters leave no data, show a friendly warning instead of an empty or broken chart
-if f.empty and 1 <= step <= 10:
+if f.empty and STEPS[step][1] == "Insights":
     st.warning("No data matches these filters. Open Filters above and widen them, or press Reset.")
 else:
     SLIDES[step]()
+
+# SCROLL TO TOP: Streamlit keeps the old scroll position when the slide changes, so a new slide would open at the bottom.
+# This tiny script scrolls the page back up. The slide number is written into it, so it runs only when the slide changes
+# (changing a filter or a slider on the same slide does not move the page).
+st.html(f"<script>/* slide {step} */ var up = function () {{ document.querySelectorAll('[data-testid=\"stMain\"], [data-testid=\"stAppViewContainer\"], html, body')"
+        ".forEach(function (e) { e.scrollTop = 0; }); }; up(); setTimeout(up, 250);</script>", unsafe_allow_javascript=True)
 
 # ---- bottom navigation
 # STEP 14 - BOTTOM NAVIGATION: Back / Next buttons repeated at the bottom (labelled with the neighbouring slide's name) and the footer
@@ -1183,4 +1321,4 @@ st.markdown("<div style='height:6px'></div>", unsafe_allow_html=True)
 b1, b2, b3 = st.columns([1.2, 3, 1.2], vertical_alignment="center")
 b1.button(f"\u2190 {STEPS[step - 1][0]}" if step > 0 else "\u2190 Back", key="back_bot", on_click=goto, args=(step - 1,), disabled=step == 0, width="stretch")
 b3.button(f"{STEPS[step + 1][0]} \u2192" if step < N - 1 else "The end", key="next_bot", on_click=goto, args=(step + 1,), disabled=step == N - 1, width="stretch")
-st.markdown('<div class="foot">Insight Atlas \u00b7 Data Visualization Lab (BISL504-C) \u00b7 The National Institute of Engineering, Mysuru \u00b7 Built with Python, Plotly, scikit-learn and Streamlit</div>', unsafe_allow_html=True)
+st.markdown('<div class="foot">Insight Atlas \u00b7 Data Visualization Lab (BISL504) \u00b7 The National Institute of Engineering, Mysuru \u00b7 Built with Python, Plotly, scikit-learn and Streamlit</div>', unsafe_allow_html=True)
